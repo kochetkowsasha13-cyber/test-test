@@ -1,0 +1,9 @@
+android/.gradle/
+android/build/
+android/app/build/
+ios/build/
+ios/DerivedData/
+ios/Payload/
+ios/Resources/index.html
+ios/Info.plist
+ios/ParticleStorm.xcodeproj/

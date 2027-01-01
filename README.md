@@ -14,6 +14,15 @@ Open [`index.html`](index.html) in a browser and play. That's it.
 | Mute | `M` |
 | Start / restart | `Space` or the button |
 
+## Downloads (APK / IPA)
+
+The **Release APK & IPA** GitHub Actions workflow builds both when `main` changes:
+
+- **ParticleStorm.apk** — Android, debug-signed and ready to install
+- **ParticleStorm-unsigned.ipa** — iOS, unsigned (sign it with AltStore / Sideloadly or your own certificate before installing)
+
+The workflow publishes a GitHub Release with both files under the repo's **Releases** tab.
+
 ## What's in the game
 
 - Auto-aiming turret — you dodge, it shoots

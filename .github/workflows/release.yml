@@ -1,0 +1,128 @@
+name: Release APK & IPA
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'android/**'
+      - 'ios/**'
+      - '.github/workflows/release.yml'
+      - 'README.md'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+
+      - name: Copy web assets
+        run: |
+          mkdir -p android/app/src/main/assets/www
+          cp index.html android/app/src/main/assets/www/index.html
+
+      - name: Build APK
+        run: gradle -p android assembleDebug --no-daemon
+
+      - name: Collect APK
+        run: |
+          mkdir -p artifacts
+          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/ParticleStorm.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ParticleStorm-APK
+          path: artifacts/ParticleStorm.apk
+
+  ios:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Copy web assets
+        run: |
+          mkdir -p ios/Resources
+          cp index.html ios/Resources/index.html
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build iOS app (unsigned)
+        working-directory: ios
+        run: |
+          xcodebuild -project ParticleStorm.xcodeproj \
+            -scheme ParticleStorm \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package IPA
+        working-directory: ios
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/ParticleStorm.app Payload/
+          mkdir -p ../artifacts
+          zip -r ../artifacts/ParticleStorm-unsigned.ipa Payload
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ParticleStorm-IPA
+          path: artifacts/ParticleStorm-unsigned.ipa
+
+  release:
+    needs: [android, ios]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download APK
+        uses: actions/download-artifact@v4
+        with:
+          name: ParticleStorm-APK
+          path: artifacts
+
+      - name: Download IPA
+        uses: actions/download-artifact@v4
+        with:
+          name: ParticleStorm-IPA
+          path: artifacts
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: Particle Storm v1.0.0
+          body: |
+            **Particle Storm** — neon arcade survival game.
+
+            - `ParticleStorm.apk` — Android build (debug-signed, ready to install)
+            - `ParticleStorm-unsigned.ipa` — iOS build, unsigned. Sign it with AltStore / Sideloadly or your own certificate to install.
+          files: |
+            artifacts/ParticleStorm.apk
+            artifacts/ParticleStorm-unsigned.ipa
+          fail_on_unmatched_files: true
